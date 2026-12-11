@@ -1,0 +1,56 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(cafeId) {
+      return signedIn() &&
+        get(/databases/$(database)/documents/cafes/$(cafeId))
+          .data.ownerId == request.auth.uid;
+    }
+
+    function isMember(cafeId) {
+      return signedIn() && (
+        isOwner(cafeId) ||
+        exists(/databases/$(database)/documents/cafes/$(cafeId)/members/$(request.auth.uid))
+      );
+    }
+
+    match /users/{userId} {
+      allow read, write: if signedIn() &&
+        request.auth.uid == userId;
+    }
+
+    match /cafes/{cafeId} {
+      allow create: if signedIn() &&
+        request.resource.data.ownerId == request.auth.uid;
+
+      allow read: if isMember(cafeId);
+
+      allow update: if isOwner(cafeId) &&
+        request.resource.data.ownerId == resource.data.ownerId;
+
+      match /members/{userId} {
+        allow read: if isMember(cafeId);
+        allow write: if isOwner(cafeId);
+      }
+
+      match /products/{productId} {
+        allow read, write: if isMember(cafeId);
+      }
+
+      match /batches/{batchId} {
+        allow read, write: if isMember(cafeId);
+      }
+
+      match /transactions/{transactionId} {
+        allow read, create: if isMember(cafeId);
+      }
+    }
+  }
+}

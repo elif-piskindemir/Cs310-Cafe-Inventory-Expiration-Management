@@ -1,0 +1,24 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "cafestock-group28",
+          "appId": "1:476306099778:android:2f8facd417dabe8feaa7db",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "cafestock-group28",
+          "configurations": {
+            "android": "1:476306099778:android:2f8facd417dabe8feaa7db"
+          }
+        }
+      }
+    }
+  }
+}

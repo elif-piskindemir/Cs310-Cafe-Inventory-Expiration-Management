@@ -133,4 +133,108 @@ lib/
 ```
 
 
+---
+
+# Project Step 3 – Data Integration and Core Functionality
+
+## Technologies
+
+- Flutter & Dart
+- Firebase Core
+- Firebase Authentication
+- Cloud Firestore
+- Provider
+- SharedPreferences
+
+## How to Run
+
+### Development Environment
+
+- Flutter SDK: 3.47.9
+- Dart SDK: 3.13.7
+- IDE: Android Studio
+- Target Platform: Android
+
+1. Clone the GitHub repository.
+2. Open the project in Android Studio.
+3. Start an Android emulator.
+4. Run the following commands:
+
+```bash
+flutter pub get
+flutter run
+```
+
+The Firebase configuration files are included in the repository.
+No additional Firebase setup is required to run the configured Android app.
+
+## Firebase Configuration
+
+- Firebase Project ID: `cafestock-group28`
+- Authentication: Email and Password
+- Database: Cloud Firestore
+- Security Rules: `firestore.rules`
+- Firebase Configuration: `lib/firebase_options.dart`
+
+Android configuration is completed. Other platforms require additional configuration and testing.
+
+## Firestore Database Structure
+
+The planned database structure is:
+
+```text
+users/
+  {userId}
+
+cafes/
+  {cafeId}
+    members/
+      {userId}
+    products/
+      {productId}
+    batches/
+      {batchId}
+    transactions/
+      {transactionId}
+```
+
+Each cafe has its own inventory and stock records.
+Access is restricted through Firebase Authentication
+and Firestore Security Rules.
+
+## State Management
+
+Provider will be used to manage shared application state
+and synchronize data across related screens.
+
+The planned data flow is:
+
+Firestore → Services → Models → Provider → UI
+
+## SharedPreferences
+
+The selected alert filter on the S12 Alerts screen
+is saved using SharedPreferences.
+
+Available filters:
+
+- All
+- Expired
+- Expiring
+- Low Stock
+
+The selected filter is restored when the application
+is reopened.
+
+## Step 3 Team Responsibilities
+
+| Member | Responsibilities |
+|---|---|
+| Eray Bahar | Firebase Authentication, AuthProvider, cafe creation and joining |
+| Melis Atalay | Product models and Firestore CRUD operations (S05–S07) |
+| Umut Akın | Batch CRUD, StockProvider and transaction history (S08–S11) |
+| Elif Pişkindemir | Firebase infrastructure, Firestore structure, security rules, SharedPreferences, Dashboard (S04) and Alerts (S12) data integration |
+
+
+
 

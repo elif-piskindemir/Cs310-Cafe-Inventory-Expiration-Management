@@ -1,9 +1,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import '../../navigation/app_routes.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/cafe_service.dart';
 
 class CreateJoinCafeScreen extends StatefulWidget {
   const CreateJoinCafeScreen({super.key});
@@ -17,9 +19,12 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
   final _joinFormKey = GlobalKey<FormState>();
   final _inviteCodeController = TextEditingController();
 
+  final CafeService _cafeService = CafeService();
+
+  bool _isCreatingCafe = false;
+
   Future<void> _logout() async {
     final auth = context.read<AuthProvider>();
-
     final success = await auth.signOut();
 
     if (!mounted) return;
@@ -36,6 +41,8 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
   }
 
   Future<void> _createCafe() async {
+    if (_isCreatingCafe) return;
+
     final formKey = GlobalKey<FormState>();
     String cafeName = '';
 
@@ -65,7 +72,9 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
+            onPressed: () {
+              Navigator.pop(dialogContext);
+            },
             child: const Text('Cancel'),
           ),
           FilledButton(
@@ -82,11 +91,57 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
 
     if (!mounted || result == null) return;
 
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRoutes.home,
-          (route) => false,
-    );
+    setState(() {
+      _isCreatingCafe = true;
+    });
+
+    try {
+      final cafe = await _cafeService.createCafe(result);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${cafe.name} created successfully!',
+          ),
+        ),
+      );
+
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.home,
+            (route) => false,
+      );
+    } on FirebaseException catch (e) {
+      if (!mounted) return;
+
+      final message = e.code == 'permission-denied'
+          ? 'Permission denied. Check your Firestore security rules.'
+          : 'Could not create cafe: ${e.message ?? e.code}';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Something went wrong while creating the cafe: $e',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isCreatingCafe = false;
+        });
+      }
+    }
   }
 
   Future<void> _requestToJoin() async {
@@ -106,11 +161,15 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () {
+              Navigator.pop(dialogContext, false);
+            },
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () {
+              Navigator.pop(dialogContext, true);
+            },
             child: const Text('Continue to Demo'),
           ),
         ],
@@ -161,6 +220,7 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+
                   const SizedBox(height: 24),
 
                   // Owner workspace creation
@@ -168,7 +228,8 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        crossAxisAlignment:
+                        CrossAxisAlignment.stretch,
                         children: [
                           const Text(
                             'Create a cafe workspace',
@@ -177,19 +238,34 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
+
                           const SizedBox(height: 8),
+
                           const Text(
                             'For owners: name your cafe and invite staff.',
                           ),
+
                           const SizedBox(height: 20),
+
                           FilledButton(
-                            onPressed: _createCafe,
-                            child: const Text('Create Cafe'),
+                            onPressed: _isCreatingCafe
+                                ? null
+                                : _createCafe,
+                            child: _isCreatingCafe
+                                ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                                : const Text('Create Cafe'),
                           ),
                         ],
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 24),
 
                   // Employee invitation code
@@ -209,11 +285,15 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
+
                             const SizedBox(height: 8),
+
                             const Text(
                               'For baristas: enter an owner invitation code.',
                             ),
+
                             const SizedBox(height: 20),
+
                             TextFormField(
                               controller: _inviteCodeController,
                               textCapitalization:
@@ -231,12 +311,16 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
                                 return null;
                               },
                             ),
+
                             const SizedBox(height: 16),
+
                             OutlinedButton(
                               onPressed: _requestToJoin,
                               child: const Text('Request to Join'),
                             ),
+
                             const SizedBox(height: 12),
+
                             const Text(
                               'Join requests stay pending until an owner approves.',
                               textAlign: TextAlign.center,

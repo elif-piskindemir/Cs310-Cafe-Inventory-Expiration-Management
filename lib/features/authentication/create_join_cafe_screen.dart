@@ -2,10 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
-
+import '../../providers/cafe_provider.dart';
 import '../../navigation/app_routes.dart';
 import '../../providers/auth_provider.dart';
-import '../../services/cafe_service.dart';
 
 class CreateJoinCafeScreen extends StatefulWidget {
   const CreateJoinCafeScreen({super.key});
@@ -19,7 +18,6 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
   final _joinFormKey = GlobalKey<FormState>();
   final _inviteCodeController = TextEditingController();
 
-  final CafeService _cafeService = CafeService();
 
   bool _isCreatingCafe = false;
 
@@ -96,8 +94,7 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
     });
 
     try {
-      final cafe = await _cafeService.createCafe(result);
-
+      final cafe = await context.read<CafeProvider>().createCafe(result);
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(

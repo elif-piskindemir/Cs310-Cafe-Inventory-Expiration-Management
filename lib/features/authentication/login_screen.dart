@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'signup_screen.dart';
 import '../../navigation/app_routes.dart';
+import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -14,17 +16,51 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool _isSubmitting = false;
 
   bool _obscurePassword = true;
 
-  void _login() {
-    if (!_formKey.currentState!.validate()) return;
 
-    Navigator.pushReplacementNamed(
-      context,
-      AppRoutes.createJoinCafe,
+  Future<void> _login() async {
+    if (_isSubmitting || !_formKey.currentState!.validate()) {
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    final authProvider = context.read<AuthProvider>();
+
+    final success = await authProvider.signIn(
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
     );
+
+    if (!mounted) return;
+
+    setState(() {
+      _isSubmitting = false;
+    });
+
+    if (success) {
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.createJoinCafe,
+            (route) => false,
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            authProvider.errorMessage ??
+                'Login failed. Please try again.',
+          ),
+        ),
+      );
+    }
   }
+
 
   @override
   void dispose() {
@@ -113,10 +149,17 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    FilledButton(
-                      onPressed: _login,
-                      child: const Text('Log In'),
-                    ),
+
+                  FilledButton(
+                    onPressed: _isSubmitting ? null : _login,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                        : const Text('Log In'),
+                  ),
                     const SizedBox(height: 16),
 
                     TextButton(

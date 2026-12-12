@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
-
+import 'package:provider/provider.dart';
+import 'providers/auth_provider.dart';
 import 'theme/app_theme.dart';
 import 'navigation/app_routes.dart';
 
@@ -13,7 +14,12 @@ Future<void> main() async{
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  runApp(const CafeStockApp());
+  runApp(
+    ChangeNotifierProvider<AuthProvider>(
+      create: (_) => AuthProvider(),
+      child: const CafeStockApp(),
+    ),
+  );
 }
 
 class CafeStockApp extends StatelessWidget {

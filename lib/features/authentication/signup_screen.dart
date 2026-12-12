@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'create_join_cafe_screen.dart';
+import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
+import '../../navigation/app_routes.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -11,44 +14,58 @@ class SignUpScreen extends StatefulWidget {
 class _SignUpScreenState extends State<SignUpScreen> {
   final _formKey = GlobalKey<FormState>();
   final _passwordController = TextEditingController();
+  final _emailController = TextEditingController();
+  bool _isSubmitting = false;
 
   bool _obscurePassword = true;
 
 
+
   Future<void> _signUp() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSubmitting || !_formKey.currentState!.validate()) {
+      return;
+    }
 
-    final shouldContinue = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Form validated'),
-        content: const Text(
-          'Your registration details are valid. '
-              'This is a UI demo; no account has been created yet. '
-              'Continue to workspace setup.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Continue'),
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    final authProvider = context.read<AuthProvider>();
+
+    final success = await authProvider.signUp(
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _isSubmitting = false;
+    });
+
+    if (success) {
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.createJoinCafe,
+            (route) => false,
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            authProvider.errorMessage ??
+                'Registration failed. Please try again.',
           ),
-        ],
-      ),
-    );
-
-    if (!mounted || shouldContinue != true) return;
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const CreateJoinCafeScreen(),
-      ),
-    );
+        ),
+      );
+    }
   }
+
 
 
   @override
   void dispose() {
+    _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -100,6 +117,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     // Email
                     TextFormField(
                       keyboardType: TextInputType.emailAddress,
+                      controller: _emailController,
                       decoration: const InputDecoration(
                         labelText: 'Email address',
                         hintText: 'you@cafe.com',
@@ -174,10 +192,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                     const SizedBox(height: 24),
 
+
                     FilledButton(
-                      onPressed: _signUp,
-                      child: const Text('Create Account'),
+                      onPressed: _isSubmitting ? null : _signUp,
+                      child: _isSubmitting
+                          ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                          : const Text('Create Account'),
                     ),
+
                     const SizedBox(height: 12),
 
                     TextButton(

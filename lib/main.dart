@@ -1,11 +1,14 @@
 
 import 'package:flutter/material.dart';
-
+import 'package:provider/provider.dart';
+import 'providers/auth_provider.dart';
 import 'theme/app_theme.dart';
 import 'navigation/app_routes.dart';
+import 'providers/cafe_provider.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+
 
 Future<void> main() async{
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,7 +16,21 @@ Future<void> main() async{
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  runApp(const CafeStockApp());
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>(
+          create: (_) => AuthProvider(),
+        ),
+        ChangeNotifierProvider<CafeProvider>(
+          create: (_) => CafeProvider(),
+        ),
+      ],
+      child: const CafeStockApp(),
+    ),
+  );
+
 }
 
 class CafeStockApp extends StatelessWidget {
@@ -27,7 +44,7 @@ class CafeStockApp extends StatelessWidget {
 
       theme: AppTheme.lightTheme,
 
-      initialRoute: AppRoutes.login,
+      initialRoute: AppRoutes.root,
       routes: AppRoutes.routes,
     );
   }

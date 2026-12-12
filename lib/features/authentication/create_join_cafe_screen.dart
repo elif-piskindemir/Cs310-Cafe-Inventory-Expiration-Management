@@ -1,6 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../../navigation/app_routes.dart';
+import '../../providers/auth_provider.dart';
 
 class CreateJoinCafeScreen extends StatefulWidget {
   const CreateJoinCafeScreen({super.key});
@@ -13,6 +16,24 @@ class CreateJoinCafeScreen extends StatefulWidget {
 class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
   final _joinFormKey = GlobalKey<FormState>();
   final _inviteCodeController = TextEditingController();
+
+  Future<void> _logout() async {
+    final auth = context.read<AuthProvider>();
+
+    final success = await auth.signOut();
+
+    if (!mounted) return;
+
+    if (!success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            auth.errorMessage ?? 'Could not sign out.',
+          ),
+        ),
+      );
+    }
+  }
 
   Future<void> _createCafe() async {
     final formKey = GlobalKey<FormState>();
@@ -66,9 +87,7 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
       AppRoutes.home,
           (route) => false,
     );
-
   }
-
 
   Future<void> _requestToJoin() async {
     if (!_joinFormKey.currentState!.validate()) return;
@@ -107,7 +126,6 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
     );
   }
 
-
   @override
   void dispose() {
     _inviteCodeController.dispose();
@@ -119,6 +137,13 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Create or Join Cafe'),
+        actions: [
+          IconButton(
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout),
+            onPressed: _logout,
+          ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -174,7 +199,8 @@ class _CreateJoinCafeScreenState extends State<CreateJoinCafeScreen> {
                       child: Form(
                         key: _joinFormKey,
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          crossAxisAlignment:
+                          CrossAxisAlignment.stretch,
                           children: [
                             const Text(
                               'Join an existing cafe',

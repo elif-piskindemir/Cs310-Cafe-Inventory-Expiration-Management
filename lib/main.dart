@@ -33,7 +33,7 @@ class CafeStockApp extends StatelessWidget {
 
       theme: AppTheme.lightTheme,
 
-      initialRoute: AppRoutes.login,
+      initialRoute: AppRoutes.root,
       routes: AppRoutes.routes,
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'stock_data.dart';
 import 'transaction_history_screen.dart';
@@ -10,8 +11,8 @@ class ConsumeStockScreen extends StatefulWidget {
 
   const ConsumeStockScreen({
     super.key,
-    this.productName = 'Whole milk',
-    this.unit = 'L',
+    required this.productName,
+    required this.unit,
   });
 
   @override
@@ -24,6 +25,7 @@ class _ConsumeStockScreenState extends State<ConsumeStockScreen> {
 
   bool manualChoice = false;
   String? selectedBatchId;
+  bool saving = false;
 
   @override
   void dispose() {
@@ -31,14 +33,16 @@ class _ConsumeStockScreenState extends State<ConsumeStockScreen> {
     super.dispose();
   }
 
-  List<Batch> get usableBatches =>
-      StockStore.usableBatchesFor(widget.productName);
+  StockProvider get stock => context.read<StockProvider>();
 
-  List<Batch> get expiredBatches => StockStore.batchesFor(widget.productName)
+  List<Batch> get usableBatches => stock.usableBatchesFor(widget.productName);
+
+  List<Batch> get expiredBatches => stock
+      .batchesFor(widget.productName)
       .where((b) => b.isExpired)
       .toList();
 
-  double get availableQty => StockStore.availableQuantity(widget.productName);
+  double get availableQty => stock.availableQuantity(widget.productName);
 
   double get enteredQty =>
       double.tryParse(_quantityController.text.trim()) ?? 0;
@@ -55,7 +59,7 @@ class _ConsumeStockScreenState extends State<ConsumeStockScreen> {
     );
   }
 
-  void confirmConsumption() {
+  Future<void> confirmConsumption() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -67,20 +71,32 @@ class _ConsumeStockScreenState extends State<ConsumeStockScreen> {
             '${d.batch.label} −${StockUtils.formatQty(d.amount)} ${widget.unit}')
         .join(', ');
 
-    setState(() {
-      StockStore.consume(used, manual: manualChoice);
-      _quantityController.clear();
-      manualChoice = false;
-      selectedBatchId = null;
-    });
+    setState(() => saving = true);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Consumed ${StockUtils.formatQty(consumed)} ${widget.unit} of ${widget.productName}\n$summary',
+    try {
+      await stock.consume(used, manual: manualChoice);
+
+      if (!mounted) return;
+      setState(() {
+        saving = false;
+        _quantityController.clear();
+        manualChoice = false;
+        selectedBatchId = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Consumed ${StockUtils.formatQty(consumed)} ${widget.unit} of ${widget.productName}\n$summary',
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the consumption. Try again.')),
+      );
+    }
   }
 
   void openHistory() {
@@ -96,6 +112,15 @@ class _ConsumeStockScreenState extends State<ConsumeStockScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final watched = context.watch<StockProvider>();
+
+    if (StockStateView.shouldShow(watched)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Consume Stock')),
+        body: StockStateView(stock: watched),
+      );
+    }
+
     final list = deductions;
     final usable = usableBatches;
     final firstExpiryDays = usable.isEmpty ? 0 : usable.first.daysLeft;
@@ -245,8 +270,14 @@ class _ConsumeStockScreenState extends State<ConsumeStockScreen> {
                     foregroundColor: colors.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  onPressed: confirmConsumption,
-                  child: const Text('Confirm Consumption'),
+                  onPressed: saving || availableQty == 0 ? null : confirmConsumption,
+                  child: saving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Confirm Consumption'),
                 ),
                 const SizedBox(height: 8),
                 TextButton(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'stock_data.dart';
 
@@ -9,8 +10,8 @@ class AddBatchScreen extends StatefulWidget {
 
   const AddBatchScreen({
     super.key,
-    this.productName = 'Whole milk',
-    this.unit = 'L',
+    required this.productName,
+    required this.unit,
   });
 
   @override
@@ -26,6 +27,7 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
 
   DateTime? expiryDate;
   DateTime receivedDate = DateTime.now();
+  bool saving = false;
 
   @override
   void initState() {
@@ -80,44 +82,68 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
     return dayA.isBefore(dayB);
   }
 
-  void saveBatch() {
+  Future<void> saveBatch() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    final batch = StockStore.addBatch(
-      productName: widget.productName,
-      unit: widget.unit,
-      quantity: double.parse(_quantityController.text.trim()),
-      expiryDate: expiryDate!,
-      receivedDate: receivedDate,
-      location: _locationController.text.trim(),
-    );
+    final quantity = double.parse(_quantityController.text.trim());
+    final expiry = expiryDate!;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${batch.label} saved: ${StockUtils.formatQty(batch.quantity)} ${batch.unit} '
-          'of ${batch.productName}, expires ${StockUtils.formatDate(batch.expiryDate)}',
+    setState(() => saving = true);
+
+    try {
+      await context.read<StockProvider>().addBatch(
+            productName: widget.productName,
+            unit: widget.unit,
+            quantity: quantity,
+            expiryDate: expiry,
+            receivedDate: receivedDate,
+            location: _locationController.text.trim(),
+          );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Batch saved: ${StockUtils.formatQty(quantity)} ${widget.unit} '
+            'of ${widget.productName}, expires ${StockUtils.formatDate(expiry)}',
+          ),
         ),
-      ),
-    );
+      );
 
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
-    } else {
-      setState(() {
-        _quantityController.clear();
-        _expiryController.clear();
-        expiryDate = null;
-      });
+      if (Navigator.canPop(context)) {
+        Navigator.pop(context);
+      } else {
+        setState(() {
+          saving = false;
+          _quantityController.clear();
+          _expiryController.clear();
+          expiryDate = null;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the batch. Try again.')),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final existing = StockStore.batchesFor(widget.productName);
+    final stock = context.watch<StockProvider>();
+
+    if (StockStateView.shouldShow(stock)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Add Batch')),
+        body: StockStateView(stock: stock),
+      );
+    }
+
+    final existing = stock.batchesFor(widget.productName);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Add Batch')),
@@ -152,8 +178,10 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${existing.length} existing batches • '
-                        '${StockUtils.formatQty(StockStore.availableQuantity(widget.productName))} ${widget.unit} usable',
+                        existing.isEmpty
+                            ? 'No batches yet'
+                            : '${existing.length} existing batches • '
+                                '${StockUtils.formatQty(stock.availableQuantity(widget.productName))} ${widget.unit} usable',
                         style: TextStyle(color: colors.onPrimaryContainer),
                       ),
                     ],
@@ -254,8 +282,14 @@ class _AddBatchScreenState extends State<AddBatchScreen> {
                     foregroundColor: colors.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  onPressed: saveBatch,
-                  child: const Text('Save Batch'),
+                  onPressed: saving ? null : saveBatch,
+                  child: saving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Save Batch'),
                 ),
               ],
             ),

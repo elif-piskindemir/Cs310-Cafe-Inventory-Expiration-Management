@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'stock_data.dart';
 
@@ -21,12 +22,14 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     StockTransaction.consume,
     StockTransaction.waste,
     StockTransaction.adjust,
+    StockTransaction.deleteBatch,
   ];
 
   String selectedFilter = all;
 
-  List<StockTransaction> get visibleTransactions {
-    return StockStore.history()
+  List<StockTransaction> visibleTransactions(StockProvider stock) {
+    return stock
+        .history()
         .where((t) =>
             widget.productName == null || t.productName == widget.productName)
         .where((t) => selectedFilter == all || t.type == selectedFilter)
@@ -36,7 +39,16 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final items = visibleTransactions;
+    final stock = context.watch<StockProvider>();
+
+    if (StockStateView.shouldShow(stock)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Transaction History')),
+        body: StockStateView(stock: stock),
+      );
+    }
+
+    final items = visibleTransactions(stock);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Transaction History')),
@@ -106,6 +118,7 @@ class TransactionTile extends StatelessWidget {
     if (type == StockTransaction.addBatch) return Icons.add_box_outlined;
     if (type == StockTransaction.consume) return Icons.local_cafe_outlined;
     if (type == StockTransaction.waste) return Icons.delete_outline;
+    if (type == StockTransaction.deleteBatch) return Icons.remove_circle_outline;
     return Icons.tune;
   }
 

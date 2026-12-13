@@ -5,6 +5,7 @@ import 'providers/auth_provider.dart';
 import 'theme/app_theme.dart';
 import 'navigation/app_routes.dart';
 import 'providers/cafe_provider.dart';
+import 'providers/stock_provider.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -25,6 +26,13 @@ Future<void> main() async{
         ),
         ChangeNotifierProvider<CafeProvider>(
           create: (_) => CafeProvider(),
+        ),
+        ChangeNotifierProxyProvider<CafeProvider, StockProvider>(
+          create: (_) => StockProvider(),
+          update: (_, cafe, stock) {
+            stock!.setCafe(cafe.activeCafeId);
+            return stock;
+          },
         ),
       ],
       child: const CafeStockApp(),

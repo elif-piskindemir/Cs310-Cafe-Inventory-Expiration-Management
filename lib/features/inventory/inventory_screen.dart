@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../stock/stock_data.dart';
 import 'product_info.dart';
 import 'product_details_screen.dart';
@@ -142,8 +143,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
       ProductInfo product,
       ColorScheme colors,
       ) {
-    final quantity = StockStore.availableQuantity(product.name);
-    final batches = StockStore.batchesFor(product.name);
+    final stock = context.watch<StockProvider>();
+    final quantity = stock.availableQuantity(product.name);
+    final batches = stock.batchesFor(product.name);
     final isLowStock = quantity < product.minimumStock;
 
     return Card(

@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../stock/stock_data.dart';
 import '../inventory/product_info.dart';
@@ -11,21 +12,22 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final products = ProductCatalog.products;
+    final stock = context.watch<StockProvider>();
 
-    final expiringSoon = StockStore.batches.where(
+    final expiringSoon = stock.batches.where(
           (b) =>
       b.quantity > 0 &&
           b.daysLeft >= 0 &&
           b.daysLeft <= 2,
     ).toList();
 
-    final expired = StockStore.batches.where(
+    final expired = stock.batches.where(
           (b) => b.quantity > 0 && b.isExpired,
     ).toList();
 
     final lowStock = products.where(
           (p) =>
-      StockStore.availableQuantity(p.name) <
+      stock.availableQuantity(p.name) <
           p.minimumStock,
     ).toList();
 

@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../stock/stock_data.dart';
 import '../stock/add_batch_screen.dart';
 import '../stock/consume_stock_screen.dart';
@@ -24,10 +25,11 @@ class ProductDetailsScreen extends StatefulWidget {
 class _ProductDetailsScreenState
     extends State<ProductDetailsScreen> {
   double get totalQuantity =>
-      StockStore.availableQuantity(widget.product.name);
+      context.watch<StockProvider>().availableQuantity(widget.product.name);
 
   List<Batch> get orderedBatches {
-    final batches = StockStore.batchesFor(widget.product.name);
+    final batches =
+        context.watch<StockProvider>().batchesFor(widget.product.name);
 
     batches.sort(
           (a, b) => a.daysLeft.compareTo(b.daysLeft),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'stock_data.dart';
 import 'transaction_history_screen.dart';
@@ -10,8 +11,8 @@ class WasteAdjustScreen extends StatefulWidget {
 
   const WasteAdjustScreen({
     super.key,
-    this.productName = 'Whole milk',
-    this.unit = 'L',
+    required this.productName,
+    required this.unit,
   });
 
   @override
@@ -28,6 +29,7 @@ class _WasteAdjustScreenState extends State<WasteAdjustScreen> {
 
   String mode = wasteMode;
   String? selectedBatchId;
+  bool saving = false;
 
   @override
   void dispose() {
@@ -36,7 +38,9 @@ class _WasteAdjustScreenState extends State<WasteAdjustScreen> {
     super.dispose();
   }
 
-  List<Batch> get batches => StockStore.batchesFor(widget.productName);
+  StockProvider get stock => context.read<StockProvider>();
+
+  List<Batch> get batches => stock.batchesFor(widget.productName);
 
   Batch? get selectedBatch {
     for (final b in batches) {
@@ -65,7 +69,7 @@ class _WasteAdjustScreenState extends State<WasteAdjustScreen> {
     });
   }
 
-  void save() {
+  Future<void> save() async {
     final batch = selectedBatch;
     if (batch == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -79,28 +83,101 @@ class _WasteAdjustScreenState extends State<WasteAdjustScreen> {
 
     final qty = double.parse(_quantityController.text.trim());
     final reason = _reasonController.text.trim();
+    final isWaste = mode == wasteMode;
     final String message;
 
-    if (mode == wasteMode) {
+    if (isWaste) {
       message = 'Wasted ${StockUtils.formatQty(qty)} ${widget.unit} from ${batch.label}';
     } else {
       message = '${batch.label} adjusted to ${StockUtils.formatQty(qty)} ${widget.unit}';
     }
 
-    setState(() {
-      if (mode == wasteMode) {
-        StockStore.waste(batch, qty, reason);
-      } else {
-        StockStore.adjust(batch, qty, reason);
-      }
-      _quantityController.clear();
-      _reasonController.clear();
-      selectedBatchId = null;
-    });
+    setState(() => saving = true);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+    try {
+      if (isWaste) {
+        await stock.waste(batch, qty, reason);
+      } else {
+        await stock.adjust(batch, qty, reason);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        saving = false;
+        _quantityController.clear();
+        _reasonController.clear();
+        selectedBatchId = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the change. Try again.')),
+      );
+    }
+  }
+
+  Future<void> deleteSelectedBatch() async {
+    final batch = selectedBatch;
+    if (batch == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose the batch to delete first')),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete batch?'),
+        content: Text(
+          '${batch.label} (${StockUtils.formatQty(batch.quantity)} ${batch.unit}) '
+          'will be removed. This is recorded in the transaction history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     );
+
+    if (confirmed != true || !mounted) return;
+
+    final reason = _reasonController.text.trim();
+    setState(() => saving = true);
+
+    try {
+      await stock.deleteBatch(
+        batch,
+        reason.isEmpty ? 'Batch removed' : reason,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        saving = false;
+        selectedBatchId = null;
+        _quantityController.clear();
+        _reasonController.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${batch.label} deleted')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not delete the batch. Try again.')),
+      );
+    }
   }
 
   void openHistory() {
@@ -116,6 +193,15 @@ class _WasteAdjustScreenState extends State<WasteAdjustScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final watched = context.watch<StockProvider>();
+
+    if (StockStateView.shouldShow(watched)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Waste / Adjust')),
+        body: StockStateView(stock: watched),
+      );
+    }
+
     final isWaste = mode == wasteMode;
     final previewText = preview;
 
@@ -141,7 +227,7 @@ class _WasteAdjustScreenState extends State<WasteAdjustScreen> {
                   ),
                   child: Text(
                     '${widget.productName}   '
-                    '${StockUtils.formatQty(StockStore.availableQuantity(widget.productName))} ${widget.unit} usable',
+                    '${StockUtils.formatQty(watched.availableQuantity(widget.productName))} ${widget.unit} usable',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -269,8 +355,21 @@ class _WasteAdjustScreenState extends State<WasteAdjustScreen> {
                     foregroundColor: isWaste ? colors.onError : colors.onPrimary,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  onPressed: save,
-                  child: Text(isWaste ? 'Record Waste' : 'Save Adjustment'),
+                  onPressed: saving ? null : save,
+                  child: saving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(isWaste ? 'Record Waste' : 'Save Adjustment'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed:
+                      saving || selectedBatchId == null ? null : deleteSelectedBatch,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Delete selected batch'),
                 ),
                 const SizedBox(height: 8),
                 TextButton(

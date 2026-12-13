@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'product_info.dart';
 import '../stock/stock_data.dart';
 
@@ -155,8 +156,8 @@ class _AddEditProductScreenState
                   }
                   if (isEditing &&
                       value.trim() != widget.product!.name &&
-                      (StockStore.batchesFor(widget.product!.name).isNotEmpty ||
-                          StockStore.history().any(
+                      (context.read<StockProvider>().batchesFor(widget.product!.name).isNotEmpty ||
+                          context.read<StockProvider>().history().any(
                                 (transaction) =>
                             transaction.productName == widget.product!.name,
                           ))) {

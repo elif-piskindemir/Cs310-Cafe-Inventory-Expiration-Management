@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../stock/stock_data.dart';
 import '../inventory/product_info.dart';
@@ -76,7 +77,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final batches = StockStore.batches.where((b) {
+    final stock = context.watch<StockProvider>();
+    final batches = stock.batches.where((b) {
       if (b.quantity <= 0) return false;
 
       if (selectedFilter == 'Expired') {
@@ -99,7 +101,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
         return false;
       }
 
-      return StockStore.availableQuantity(p.name) < p.minimumStock;
+      return stock.availableQuantity(p.name) < p.minimumStock;
     }).toList();
 
     return Scaffold(

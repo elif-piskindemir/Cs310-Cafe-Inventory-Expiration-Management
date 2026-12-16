@@ -1,6 +1,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../providers/cafe_provider.dart';
+import '../../services/product_service.dart';
 import '../stock/stock_data.dart';
 import '../stock/add_batch_screen.dart';
 import '../stock/consume_stock_screen.dart';
@@ -24,12 +27,18 @@ class ProductDetailsScreen extends StatefulWidget {
 
 class _ProductDetailsScreenState
     extends State<ProductDetailsScreen> {
+  final ProductService _productService = ProductService();
+
+  bool isDeleting = false;
+
   double get totalQuantity =>
-      context.watch<StockProvider>().availableQuantity(widget.product.name);
+      context.watch<StockProvider>()
+          .availableQuantity(widget.product.name);
 
   List<Batch> get orderedBatches {
     final batches =
-        context.watch<StockProvider>().batchesFor(widget.product.name);
+    context.watch<StockProvider>()
+        .batchesFor(widget.product.name);
 
     batches.sort(
           (a, b) => a.daysLeft.compareTo(b.daysLeft),
@@ -67,6 +76,7 @@ class _ProductDetailsScreenState
     if (!mounted) return;
     setState(() {});
   }
+
   Future<void> wasteOrAdjust() async {
     await Navigator.push(
       context,
@@ -87,7 +97,9 @@ class _ProductDetailsScreenState
       context,
       MaterialPageRoute(
         builder: (context) =>
-            TransactionHistoryScreen(productName: widget.product.name),
+            TransactionHistoryScreen(
+              productName: widget.product.name,
+            ),
       ),
     );
   }
@@ -104,6 +116,87 @@ class _ProductDetailsScreenState
 
     if (result == true && mounted) {
       setState(() {});
+    }
+  }
+
+  // Ask the user to confirm before deleting.
+  Future<void> deleteProduct() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Delete Product'),
+          content: Text(
+            'Are you sure you want to delete '
+                '"${widget.product.name}"?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.red,
+              ),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final cafeId =
+        context.read<CafeProvider>().activeCafeId;
+
+    if (cafeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No cafe selected.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isDeleting = true;
+    });
+
+    try {
+      await _productService.deleteProduct(
+        cafeId,
+        widget.product,
+      );
+
+      if (!mounted) return;
+
+      // Return to the previous screen after successful deletion.
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e is StateError
+                ? e.message
+                : 'Could not delete product: $e',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isDeleting = false;
+        });
+      }
     }
   }
 
@@ -136,8 +229,11 @@ class _ProductDetailsScreenState
               ),
             ),
             const SizedBox(height: 18),
+
             _buildProductSummary(colors),
+
             const SizedBox(height: 12),
+
             SizedBox(
               height: 48,
               child: OutlinedButton.icon(
@@ -146,26 +242,36 @@ class _ProductDetailsScreenState
                 label: const Text('Edit Product'),
               ),
             ),
+
             const SizedBox(height: 24),
+
             Text(
               'Expiration batches',
               style: Theme.of(context).textTheme.titleLarge,
             ),
+
             const SizedBox(height: 14),
+
             if (orderedBatches.isEmpty)
               const Padding(
-                padding: EdgeInsets.only(top: 16, bottom: 16),
+                padding: EdgeInsets.only(
+                  top: 16,
+                  bottom: 16,
+                ),
                 child: Center(
                   child: Text('No batches available.'),
                 ),
               ),
+
             for (int i = 0; i < orderedBatches.length; i++)
               _buildBatchCard(
                 orderedBatches[i],
                 i,
                 colors,
               ),
+
             const SizedBox(height: 12),
+
             SizedBox(
               height: 55,
               child: FilledButton(
@@ -173,7 +279,9 @@ class _ProductDetailsScreenState
                 child: const Text('Consume Stock'),
               ),
             ),
+
             const SizedBox(height: 12),
+
             SizedBox(
               height: 55,
               child: OutlinedButton.icon(
@@ -182,7 +290,9 @@ class _ProductDetailsScreenState
                 label: const Text('Add Batch'),
               ),
             ),
+
             const SizedBox(height: 12),
+
             SizedBox(
               height: 55,
               child: OutlinedButton.icon(
@@ -191,11 +301,38 @@ class _ProductDetailsScreenState
                 label: const Text('Waste / Adjust'),
               ),
             ),
+
             const SizedBox(height: 4),
+
             TextButton.icon(
               onPressed: openHistory,
               icon: const Icon(Icons.history),
               label: const Text('Transaction History'),
+            ),
+
+            const SizedBox(height: 24),
+
+            const Divider(),
+
+            const SizedBox(height: 12),
+
+            SizedBox(
+              height: 50,
+              child: OutlinedButton.icon(
+                onPressed: isDeleting ? null : deleteProduct,
+                icon: const Icon(
+                  Icons.delete_forever_outlined,
+                  color: Colors.red,
+                ),
+                label: Text(
+                  isDeleting
+                      ? 'Deleting...'
+                      : 'Delete Product',
+                  style: const TextStyle(
+                    color: Colors.red,
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -218,26 +355,39 @@ class _ProductDetailsScreenState
                 Expanded(
                   child: Text(
                     widget.product.name,
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: Theme.of(context)
+                        .textTheme.titleLarge,
                   ),
                 ),
                 Text(
-                  '${formatQuantity(totalQuantity)} ${widget.product.unit}',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  '${formatQuantity(totalQuantity)} '
+                      '${widget.product.unit}',
+                  style: Theme.of(context)
+                      .textTheme.titleMedium,
                 ),
               ],
             ),
+
             const SizedBox(height: 12),
+
             Text('Category: ${widget.product.category}'),
+
             const SizedBox(height: 5),
-            Text('Storage: ${widget.product.storageLocation}'),
+
+            Text(
+              'Storage: ${widget.product.storageLocation}',
+            ),
+
             const SizedBox(height: 5),
+
             Text(
               'Minimum stock: '
                   '${formatQuantity(widget.product.minimumStock)} '
                   '${widget.product.unit}',
             ),
+
             const SizedBox(height: 16),
+
             Text(
               '${batches.length} batches available',
               style: TextStyle(
@@ -245,6 +395,7 @@ class _ProductDetailsScreenState
                 fontWeight: FontWeight.w600,
               ),
             ),
+
             if (totalQuantity < widget.product.minimumStock) ...[
               const SizedBox(height: 8),
               Text(
@@ -283,16 +434,21 @@ class _ProductDetailsScreenState
                 Expanded(
                   child: Text(
                     batch.label,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: Theme.of(context)
+                        .textTheme.titleMedium,
                   ),
                 ),
                 Text(
-                  '${formatQuantity(batch.quantity)} ${batch.unit}',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  '${formatQuantity(batch.quantity)} '
+                      '${batch.unit}',
+                  style: Theme.of(context)
+                      .textTheme.titleMedium,
                 ),
               ],
             ),
+
             const SizedBox(height: 10),
+
             Text(
               batch.isExpired
                   ? 'Expired'
@@ -300,15 +456,23 @@ class _ProductDetailsScreenState
                   ? 'Expires today'
                   : 'Expires in ${batch.daysLeft} days',
             ),
+
             const SizedBox(height: 5),
+
             Text(
-              'Expiry date: ${StockUtils.formatDate(batch.expiryDate)}',
+              'Expiry date: '
+                  '${StockUtils.formatDate(batch.expiryDate)}',
             ),
+
             const SizedBox(height: 5),
+
             Text(
-              'Received: ${StockUtils.formatDate(batch.receivedDate)}',
+              'Received: '
+                  '${StockUtils.formatDate(batch.receivedDate)}',
             ),
+
             const SizedBox(height: 12),
+
             Text(
               'Priority ${index + 1} • FEFO',
               style: TextStyle(

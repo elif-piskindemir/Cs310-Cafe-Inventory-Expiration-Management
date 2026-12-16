@@ -1,19 +1,24 @@
-
 import 'package:flutter/material.dart';
 
-// Product model
 class WatchlistProduct {
+  final String id;
   final String name;
   final String note;
 
   const WatchlistProduct({
+    required this.id,
     required this.name,
     required this.note,
   });
 }
 
 class StockWatchlistSection extends StatefulWidget {
-  const StockWatchlistSection({super.key});
+  final List<WatchlistProduct> products;
+
+  const StockWatchlistSection({
+    super.key,
+    required this.products,
+  });
 
   @override
   State<StockWatchlistSection> createState() =>
@@ -23,23 +28,14 @@ class StockWatchlistSection extends StatefulWidget {
 class _StockWatchlistSectionState
     extends State<StockWatchlistSection> {
 
-  final List<WatchlistProduct> products = [
-    const WatchlistProduct(
-      name: 'Milk',
-      note: 'Check expiration date',
-    ),
-    const WatchlistProduct(
-      name: 'Coffee Beans',
-      note: 'Check remaining stock',
-    ),
-    const WatchlistProduct(
-      name: 'Vanilla Syrup',
-      note: 'Check next delivery',
-    ),
-  ];
+  final Set<String> removedProducts = {};
 
   @override
   Widget build(BuildContext context) {
+    final products = widget.products
+        .where((p) => !removedProducts.contains(p.id))
+        .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -70,17 +66,17 @@ class _StockWatchlistSectionState
                 subtitle: Text(product.note),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Remove product',
+                  tooltip: 'Remove from watchlist',
                   onPressed: () {
                     setState(() {
-                      products.removeAt(index);
+                      removedProducts.add(product.id);
                     });
 
                     ScaffoldMessenger.of(context)
                         .showSnackBar(
                       SnackBar(
                         content: Text(
-                          '${product.name} removed',
+                          '${product.name} removed from watchlist',
                         ),
                       ),
                     );

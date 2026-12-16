@@ -115,6 +115,65 @@ class _AlertsScreenState extends State<AlertsScreen> {
     if (mounted) setState(() {});
   }
 
+  Widget buildAlertCard({
+    required String title,
+    required String subtitle,
+    required Color color,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      margin: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 6,
+      ),
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        leading: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: color.withAlpha(25),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            icon,
+            color: color,
+            size: 26,
+          ),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
+          ),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            subtitle,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        trailing: const Icon(
+          Icons.chevron_right,
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final stock = context.watch<StockProvider>();
@@ -160,11 +219,29 @@ class _AlertsScreenState extends State<AlertsScreen> {
     return StreamBuilder<List<ProductInfo>>(
       stream: getProductsStream(cafeId),
       builder: (context, snapshot) {
+
         if (snapshot.hasError) {
           return Scaffold(
             appBar: AppBar(title: const Text('Alerts')),
-            body: const Center(
-              child: Text('Could not load products.'),
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline, size: 48),
+                  const SizedBox(height: 12),
+                  const Text('Could not load products.'),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        _productsStream =
+                            _productService.watchProducts(cafeId);
+                      });
+                    },
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
           );
         }
@@ -234,18 +311,17 @@ class _AlertsScreenState extends State<AlertsScreen> {
               ),
 
               for (final batch in batches)
-                ListTile(
-                  leading: Icon(
-                    batch.isExpired
-                        ? Icons.error_outline
-                        : Icons.warning_amber_outlined,
-                  ),
-                  title: Text(batch.productName),
-                  subtitle: Text(
-                    batch.isExpired
-                        ? 'Expired'
-                        : StockUtils.daysText(batch.daysLeft),
-                  ),
+                buildAlertCard(
+                  title: batch.productName,
+                  subtitle: batch.isExpired
+                      ? 'Expired'
+                      : StockUtils.daysText(batch.daysLeft),
+                  color: batch.isExpired
+                      ? Colors.red.shade700
+                      : Colors.deepOrange.shade700,
+                  icon: batch.isExpired
+                      ? Icons.error_outline_rounded
+                      : Icons.schedule_rounded,
                   onTap: () => openProduct(
                     batch.productName,
                     products,
@@ -253,20 +329,61 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 ),
 
               if (batches.isEmpty && lowStock.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(
-                    child: Text('No alerts found'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 64,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 100,
+                        height: 100,
+                        decoration: BoxDecoration(
+                          color: Colors.green.withAlpha(25),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 56,
+                          color: Colors.green.shade600,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        selectedFilter == 'All'
+                            ? "You're all caught up!"
+                            : 'No matching alerts',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        selectedFilter == 'All'
+                            ? 'No stock or expiration warnings at the moment.'
+                            : 'There are no alerts for the selected filter.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
                 ),
 
               for (final product in lowStock)
-                ListTile(
-                  leading: const Icon(
-                    Icons.inventory_outlined,
-                  ),
-                  title: Text(product.name),
-                  subtitle: const Text('Low stock'),
+                buildAlertCard(
+                  title: product.name,
+                  subtitle: 'Low stock',
+                  color: Colors.amber.shade800,
+                  icon: Icons.inventory_2_outlined,
                   onTap: () => openProduct(
                     product.name,
                     products,

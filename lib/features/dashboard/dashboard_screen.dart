@@ -14,6 +14,34 @@ class DashboardScreen extends StatelessWidget {
     final products = ProductCatalog.products;
     final stock = context.watch<StockProvider>();
 
+    if (stock.error != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Dashboard')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(stock.error!),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: stock.retry,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (stock.isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Dashboard')),
+        body: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
     final expiringSoon = stock.batches.where(
           (b) =>
       b.quantity > 0 &&
@@ -38,6 +66,20 @@ class DashboardScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (products.isEmpty || stock.batches.isEmpty)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: Text(
+                  products.isEmpty
+                      ? 'No products found'
+                      : 'No stock batches yet',
+                ),
+                subtitle: const Text(
+                  'Visit Inventory to manage your stock.',
+                ),
+              ),
+            ),
           // TOTAL PRODUCTS
           Card(
             child: ListTile(

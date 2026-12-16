@@ -78,6 +78,33 @@ class _AlertsScreenState extends State<AlertsScreen> {
   @override
   Widget build(BuildContext context) {
     final stock = context.watch<StockProvider>();
+    if (stock.error != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Alerts')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(stock.error!),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: stock.retry,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (stock.isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Alerts')),
+        body: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
     final batches = stock.batches.where((b) {
       if (b.quantity <= 0) return false;
 

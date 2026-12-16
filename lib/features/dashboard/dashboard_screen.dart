@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -30,6 +29,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _productsStream!;
   }
 
+  Widget buildStatCard({
+    required String title,
+    required int value,
+    required IconData icon,
+    required Color color,
+  }) {
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: color.withAlpha(18),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: color.withAlpha(40)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: color.withAlpha(30),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 26),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '$value',
+              style: TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+            Text(
+              title,
+              maxLines: 2,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final stock = context.watch<StockProvider>();
@@ -38,9 +85,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (cafeId == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Dashboard')),
-        body: const Center(
-          child: Text('Please select a cafe first.'),
-        ),
+        body: const Center(child: Text('Please select a cafe first.')),
       );
     }
 
@@ -66,9 +111,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (stock.isLoading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Dashboard')),
-        body: const Center(
-          child: CircularProgressIndicator(),
-        ),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -78,8 +121,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (snapshot.hasError) {
           return Scaffold(
             appBar: AppBar(title: const Text('Dashboard')),
-            body: const Center(
-              child: Text('Could not load products.'),
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline, size: 48),
+                  const SizedBox(height: 12),
+                  const Text('Could not load products.'),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        _productsStream = _productService.watchProducts(cafeId);
+                      });
+                    },
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
           );
         }
@@ -87,35 +146,53 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Scaffold(
             appBar: AppBar(title: const Text('Dashboard')),
-            body: const Center(
-              child: CircularProgressIndicator(),
-            ),
+            body: const Center(child: CircularProgressIndicator()),
           );
         }
 
         final products = snapshot.data ?? [];
 
-        final expiringSoon = stock.batches.where(
-              (b) =>
-          b.quantity > 0 &&
-              b.daysLeft >= 0 &&
-              b.daysLeft <= 2,
-        ).toList();
+        final expiringSoon = stock.batches
+            .where((b) => b.quantity > 0 && b.daysLeft >= 0 && b.daysLeft <= 2)
+            .toList();
 
-        final expired = stock.batches.where(
-              (b) => b.quantity > 0 && b.isExpired,
-        ).toList();
+        final expired = stock.batches
+            .where((b) => b.quantity > 0 && b.isExpired)
+            .toList();
 
-        final lowStock = products.where(
-              (p) =>
-          stock.availableQuantity(p.name) <
-              p.minimumStock,
-        ).toList();
+        final lowStock = products
+            .where((p) => stock.availableQuantity(p.name) < p.minimumStock)
+            .toList();
+        final watchlistProducts = <WatchlistProduct>[];
+
+        for (final product in products) {
+          final notes = <String>[];
+
+          if (lowStock.contains(product)) {
+            notes.add('Low stock');
+          }
+
+          if (expiringSoon.any((b) => b.productName == product.name)) {
+            notes.add('Expiring soon');
+          }
+
+          if (expired.any((b) => b.productName == product.name)) {
+            notes.add('Expired batch');
+          }
+
+          if (notes.isNotEmpty) {
+            watchlistProducts.add(
+              WatchlistProduct(
+                id: product.id ?? product.name,
+                name: product.name,
+                note: notes.join(' • '),
+              ),
+            );
+          }
+        }
 
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('Dashboard'),
-          ),
+          appBar: AppBar(title: const Text('Dashboard')),
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -134,36 +211,114 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
 
-              // TOTAL PRODUCTS
-              Card(
-                child: ListTile(
-                  title: const Text('Total Products'),
-                  trailing: Text('${products.length}'),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFF4E342E),
+                      Color(0xFF8D6E63),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'CAFESTOCK',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                              letterSpacing: 3,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Welcome back!',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 25,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Keep your inventory fresh.',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            MaterialLocalizations.of(context)
+                                .formatFullDate(DateTime.now()),
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Icon(
+                      Icons.coffee_rounded,
+                      size: 52,
+                      color: Colors.white70,
+                    ),
+                  ],
                 ),
               ),
 
-              // EXPIRING SOON
-              Card(
-                child: ListTile(
-                  title: const Text('Expiring Soon'),
-                  trailing: Text('${expiringSoon.length}'),
-                ),
+              const SizedBox(height: 24),
+
+              const Text(
+                'Inventory Overview',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
 
-              // EXPIRED BATCHES
-              Card(
-                child: ListTile(
-                  title: const Text('Expired Batches'),
-                  trailing: Text('${expired.length}'),
-                ),
-              ),
+              const SizedBox(height: 14),
 
-              // LOW STOCK PRODUCTS
-              Card(
-                child: ListTile(
-                  title: const Text('Low Stock Products'),
-                  trailing: Text('${lowStock.length}'),
-                ),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent: 180,
+                children: [
+                  buildStatCard(
+                    title: 'Total Products',
+                    value: products.length,
+                    icon: Icons.inventory_2_outlined,
+                    color: Colors.brown,
+                  ),
+                  buildStatCard(
+                    title: 'Expiring Soon',
+                    value: expiringSoon.length,
+                    icon: Icons.schedule_rounded,
+                    color: Colors.deepOrange.shade700,
+                  ),
+                  buildStatCard(
+                    title: 'Expired Batches',
+                    value: expired.length,
+                    icon: Icons.error_outline_rounded,
+                    color: Colors.red.shade700,
+                  ),
+                  buildStatCard(
+                    title: 'Low Stock Products',
+                    value: lowStock.length,
+                    icon: Icons.trending_down_rounded,
+                    color: Colors.amber.shade800,
+                  ),
+                ],
               ),
 
               const SizedBox(height: 24),
@@ -171,10 +326,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // LOCAL IMAGE
               const Text(
                 'Our Cafe',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
 
               const SizedBox(height: 12),
@@ -190,9 +342,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     return const SizedBox(
                       height: 150,
                       child: Center(
-                        child: Text(
-                          'Local image could not be loaded',
-                        ),
+                        child: Text('Local image could not be loaded'),
                       ),
                     );
                   },
@@ -204,10 +354,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // NETWORK IMAGE
               const Text(
                 'Coffee Inspiration',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
 
               const SizedBox(height: 12),
@@ -226,18 +373,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                     return const SizedBox(
                       height: 150,
-                      child: Center(
-                        child: CircularProgressIndicator(),
-                      ),
+                      child: Center(child: CircularProgressIndicator()),
                     );
                   },
                   errorBuilder: (context, error, stackTrace) {
                     return const SizedBox(
                       height: 150,
                       child: Center(
-                        child: Text(
-                          'Network image could not be loaded',
-                        ),
+                        child: Text('Network image could not be loaded'),
                       ),
                     );
                   },
@@ -247,7 +390,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 24),
 
               // STOCK WATCHLIST
-              const StockWatchlistSection(),
+              StockWatchlistSection(
+                key: ValueKey(cafeId),
+                products: watchlistProducts,
+              ),
 
               const SizedBox(height: 24),
             ],

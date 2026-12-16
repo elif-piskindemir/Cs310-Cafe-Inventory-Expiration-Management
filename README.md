@@ -204,12 +204,14 @@ and Firestore Security Rules.
 
 ## State Management
 
-Provider will be used to manage shared application state
-and synchronize data across related screens.
+Provider is used to manage authentication, cafe workspaces,
+and stock data across related screens.
 
-The planned data flow is:
+StreamBuilder is used to display real-time product data.
 
-Firestore → Services → Models → Provider → UI
+Data flow:
+
+Firestore → Services → Models → Provider / StreamBuilder → UI
 
 ## SharedPreferences
 
@@ -225,6 +227,16 @@ Available filters:
 
 The selected filter is restored when the application
 is reopened.
+
+## Dashboard and Alerts Integration
+
+- Real-time product data from Firestore using StreamBuilder.
+- Real-time batch data through StockProvider.
+- Dynamic total product, low stock, expired and expiring batch counts.
+- Loading, empty and error states with retry functionality.
+- Persistent alert filtering using SharedPreferences.
+- Dynamic Stock Watchlist based on actual inventory data.
+- Removable watchlist cards without deleting Firestore products.
 
 ## Step 3 Team Responsibilities
 

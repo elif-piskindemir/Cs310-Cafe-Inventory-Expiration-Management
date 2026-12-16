@@ -1,8 +1,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'product_info.dart';
+
+import '../../providers/cafe_provider.dart';
+import '../../providers/stock_provider.dart';
+import '../../services/product_service.dart';
 import '../stock/stock_data.dart';
+import 'product_info.dart';
 
 class AddEditProductScreen extends StatefulWidget {
   final ProductInfo? product;
@@ -17,9 +21,9 @@ class AddEditProductScreen extends StatefulWidget {
       _AddEditProductScreenState();
 }
 
-class _AddEditProductScreenState
-    extends State<AddEditProductScreen> {
+class _AddEditProductScreenState extends State<AddEditProductScreen> {
   final formKey = GlobalKey<FormState>();
+  final ProductService _productService = ProductService();
 
   late TextEditingController nameController;
   late TextEditingController minimumStockController;
@@ -51,6 +55,8 @@ class _AddEditProductScreenState
   late String selectedUnit;
   late String selectedStorage;
 
+  bool isSaving = false;
+
   bool get isEditing => widget.product != null;
 
   @override
@@ -78,8 +84,15 @@ class _AddEditProductScreenState
     super.dispose();
   }
 
-  void saveProduct() {
-    if (!formKey.currentState!.validate()) {
+  Future<void> saveProduct() async {
+    if (!formKey.currentState!.validate()) return;
+
+    final cafeId = context.read<CafeProvider>().activeCafeId;
+
+    if (cafeId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No cafe selected.')),
+      );
       return;
     }
 
@@ -87,18 +100,53 @@ class _AddEditProductScreenState
     final minimumStock =
     double.parse(minimumStockController.text.trim());
 
-    if (isEditing) {
-      final product = widget.product!;
+    final stock = context.read<StockProvider>();
+    final oldProduct = widget.product;
 
-      product.name = name;
-      product.category = selectedCategory;
-      product.unit = selectedUnit;
-      product.storageLocation = selectedStorage;
-      product.minimumStock = minimumStock;
+    if (isEditing && name != oldProduct!.name) {
+      final hasBatches =
+          stock.batchesFor(oldProduct.name).isNotEmpty;
 
-      Navigator.pop(context, true);
-    } else {
-      final newProduct = ProductInfo(
+      final hasHistory = stock.history().any(
+            (transaction) => transaction.productName == oldProduct.name,
+      );
+
+      if (hasBatches || hasHistory) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Cannot rename a product with existing stock history.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
+    setState(() {
+      isSaving = true;
+    });
+
+    try {
+      final duplicate = await _productService.nameExists(
+        cafeId,
+        name,
+        excludeId: oldProduct?.id,
+      );
+
+      if (duplicate) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This product already exists.'),
+          ),
+        );
+        return;
+      }
+
+      final product = ProductInfo(
+        id: oldProduct?.id,
         name: name,
         category: selectedCategory,
         unit: selectedUnit,
@@ -106,9 +154,29 @@ class _AddEditProductScreenState
         minimumStock: minimumStock,
       );
 
-      ProductCatalog.products.add(newProduct);
+      if (isEditing) {
+        await _productService.updateProduct(cafeId, product);
+      } else {
+        await _productService.addProduct(cafeId, product);
+      }
 
-      Navigator.pop(context, newProduct);
+      if (!mounted) return;
+
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not save product: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSaving = false;
+        });
+      }
     }
   }
 
@@ -154,27 +222,6 @@ class _AddEditProductScreenState
                   if (value == null || value.trim().isEmpty) {
                     return 'Please enter a product name.';
                   }
-                  if (isEditing &&
-                      value.trim() != widget.product!.name &&
-                      (context.read<StockProvider>().batchesFor(widget.product!.name).isNotEmpty ||
-                          context.read<StockProvider>().history().any(
-                                (transaction) =>
-                            transaction.productName == widget.product!.name,
-                          ))) {
-                    return 'Cannot rename a product with existing stock history.';
-                  }
-
-                  final duplicate = ProductCatalog.products.any(
-                        (product) =>
-                    product.name.toLowerCase() ==
-                        value.trim().toLowerCase() &&
-                        product != widget.product,
-                  );
-
-                  if (duplicate) {
-                    return 'This product already exists.';
-                  }
-
                   return null;
                 },
               ),
@@ -284,8 +331,10 @@ class _AddEditProductScreenState
               SizedBox(
                 height: 52,
                 child: FilledButton(
-                  onPressed: saveProduct,
-                  child: Text(
+                  onPressed: isSaving ? null : saveProduct,
+                  child: isSaving
+                      ? const CircularProgressIndicator()
+                      : Text(
                     isEditing ? 'Save Changes' : 'Add Product',
                   ),
                 ),

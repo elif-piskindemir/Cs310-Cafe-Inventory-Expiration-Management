@@ -1,5 +1,6 @@
 
 class ProductInfo {
+  final String? id;
   String name;
   String category;
   String unit;
@@ -7,36 +8,37 @@ class ProductInfo {
   double minimumStock;
 
   ProductInfo({
+    this.id,
     required this.name,
     required this.category,
     required this.unit,
     required this.storageLocation,
     required this.minimumStock,
   });
-}
 
-class ProductCatalog {
-  static final List<ProductInfo> products = [
-    ProductInfo(
-      name: 'Whole milk',
-      category: 'Dairy',
-      unit: 'L',
-      storageLocation: 'Refrigerator',
-      minimumStock: 6,
-    ),
-    ProductInfo(
-      name: 'Coffee beans',
-      category: 'Beverages',
-      unit: 'kg',
-      storageLocation: 'Shelf',
-      minimumStock: 3,
-    ),
-    ProductInfo(
-      name: 'Croissants',
-      category: 'Bakery',
-      unit: 'pcs',
-      storageLocation: 'Freezer',
-      minimumStock: 10,
-    ),
-  ];
+  // Convert Firestore data into a ProductInfo object.
+  factory ProductInfo.fromMap(
+      String id,
+      Map<String, dynamic> map,
+      ) {
+    return ProductInfo(
+      id: id,
+      name: map['name'] ?? '',
+      category: map['category'] ?? 'Other',
+      unit: map['unit'] ?? 'pcs',
+      storageLocation: map['storageLocation'] ?? 'Shelf',
+      minimumStock: (map['minimumStock'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  // Convert a ProductInfo object into Firestore data.
+  Map<String, dynamic> toMap() {
+    return {
+      'name': name,
+      'category': category,
+      'unit': unit,
+      'storageLocation': storageLocation,
+      'minimumStock': minimumStock,
+    };
+  }
 }

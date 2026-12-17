@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,12 +20,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
   String selectedFilter = 'All';
 
-  final List<String> filters = [
-    'All',
-    'Expired',
-    'Expiring',
-    'Low Stock',
-  ];
+  final List<String> filters = ['All', 'Expired', 'Expiring', 'Low Stock'];
 
   Stream<List<ProductInfo>>? _productsStream;
   String? _streamCafeId;
@@ -48,22 +42,18 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
   Future<void> loadSavedFilter() async {
     try {
-      final savedFilter =
-      await AlertPreferencesService.loadFilter();
+      final savedFilter = await AlertPreferencesService.loadFilter();
 
       if (!mounted) return;
 
       setState(() {
-        selectedFilter =
-        filters.contains(savedFilter) ? savedFilter : 'All';
+        selectedFilter = filters.contains(savedFilter) ? savedFilter : 'All';
       });
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not load saved filter'),
-        ),
+        const SnackBar(content: Text('Could not load saved filter')),
       );
     }
   }
@@ -78,27 +68,20 @@ class _AlertsScreenState extends State<AlertsScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not save filter'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Could not save filter')));
     }
   }
 
   Future<void> openProduct(
-      String productName,
-      List<ProductInfo> products,
-      ) async {
-    final matches = products.where(
-          (p) => p.name == productName,
-    ).toList();
+    String productName,
+    List<ProductInfo> products,
+  ) async {
+    final matches = products.where((p) => p.name == productName).toList();
 
     if (matches.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Product could not be found.'),
-        ),
+        const SnackBar(content: Text('Product could not be found.')),
       );
       return;
     }
@@ -106,9 +89,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ProductDetailsScreen(
-          product: matches.first,
-        ),
+        builder: (_) => ProductDetailsScreen(product: matches.first),
       ),
     );
 
@@ -123,14 +104,9 @@ class _AlertsScreenState extends State<AlertsScreen> {
     required VoidCallback onTap,
   }) {
     return Card(
-      margin: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 6,
-      ),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       elevation: 1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -143,32 +119,20 @@ class _AlertsScreenState extends State<AlertsScreen> {
             color: color.withAlpha(25),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(
-            icon,
-            color: color,
-            size: 26,
-          ),
+          child: Icon(icon, color: color, size: 26),
         ),
         title: Text(
           title,
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 16,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
             subtitle,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w500,
-            ),
+            style: TextStyle(color: color, fontWeight: FontWeight.w500),
           ),
         ),
-        trailing: const Icon(
-          Icons.chevron_right,
-        ),
+        trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
       ),
     );
@@ -182,9 +146,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
     if (cafeId == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Alerts')),
-        body: const Center(
-          child: Text('Please select a cafe first.'),
-        ),
+        body: const Center(child: Text('Please select a cafe first.')),
       );
     }
 
@@ -210,16 +172,13 @@ class _AlertsScreenState extends State<AlertsScreen> {
     if (stock.isLoading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Alerts')),
-        body: const Center(
-          child: CircularProgressIndicator(),
-        ),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     return StreamBuilder<List<ProductInfo>>(
       stream: getProductsStream(cafeId),
       builder: (context, snapshot) {
-
         if (snapshot.hasError) {
           return Scaffold(
             appBar: AppBar(title: const Text('Alerts')),
@@ -234,8 +193,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   ElevatedButton(
                     onPressed: () {
                       setState(() {
-                        _productsStream =
-                            _productService.watchProducts(cafeId);
+                        _productsStream = _productService.watchProducts(cafeId);
                       });
                     },
                     child: const Text('Retry'),
@@ -249,13 +207,37 @@ class _AlertsScreenState extends State<AlertsScreen> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Scaffold(
             appBar: AppBar(title: const Text('Alerts')),
-            body: const Center(
-              child: CircularProgressIndicator(),
-            ),
+            body: const Center(child: CircularProgressIndicator()),
           );
         }
 
         final products = snapshot.data ?? [];
+        final expiredCount = stock.batches
+            .where((b) => b.quantity > 0 && b.isExpired)
+            .length;
+
+        final expiringCount = stock.batches
+            .where(
+              (b) =>
+                  b.quantity > 0 &&
+                  !b.isExpired &&
+                  b.daysLeft >= 0 &&
+                  b.daysLeft <= 2,
+            )
+            .length;
+
+        final lowStockCount = products
+            .where((p) => stock.availableQuantity(p.name) < p.minimumStock)
+            .length;
+
+        final totalAlerts = expiredCount + expiringCount + lowStockCount;
+
+        final alertCounts = <String, int>{
+          'All': totalAlerts,
+          'Expired': expiredCount,
+          'Expiring': expiringCount,
+          'Low Stock': lowStockCount,
+        };
 
         final batches = stock.batches.where((b) {
           if (b.quantity <= 0) return false;
@@ -265,9 +247,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
           }
 
           if (selectedFilter == 'Expiring') {
-            return !b.isExpired &&
-                b.daysLeft >= 0 &&
-                b.daysLeft <= 2;
+            return !b.isExpired && b.daysLeft >= 0 && b.daysLeft <= 2;
           }
 
           if (selectedFilter == 'Low Stock') {
@@ -278,21 +258,72 @@ class _AlertsScreenState extends State<AlertsScreen> {
         }).toList();
 
         final lowStock = products.where((p) {
-          if (selectedFilter != 'All' &&
-              selectedFilter != 'Low Stock') {
+          if (selectedFilter != 'All' && selectedFilter != 'Low Stock') {
             return false;
           }
 
-          return stock.availableQuantity(p.name) <
-              p.minimumStock;
+          return stock.availableQuantity(p.name) < p.minimumStock;
         }).toList();
 
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('Alerts'),
-          ),
+          appBar: AppBar(title: const Text('Alerts')),
           body: ListView(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: totalAlerts == 0
+                          ? [Colors.green.shade800, Colors.green.shade500]
+                          : const [Color(0xFF4E342E), Color(0xFF8D6E63)],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        totalAlerts == 0
+                            ? Icons.check_circle_outline
+                            : Icons.notifications_active_outlined,
+                        color: Colors.white,
+                        size: 42,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              totalAlerts == 0
+                                  ? "You're all caught up!"
+                                  : '$totalAlerts alerts need attention',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              totalAlerts == 0
+                                  ? 'No active alerts at the moment.'
+                                  : 'Stay ahead of stock and expiry issues.',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Wrap(
@@ -300,7 +331,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   runSpacing: 8,
                   children: filters.map((filter) {
                     return ChoiceChip(
-                      label: Text(filter),
+                      label: Text('$filter (${alertCounts[filter] ?? 0})'),
                       selected: selectedFilter == filter,
                       onSelected: (_) {
                         changeFilter(filter);
@@ -322,10 +353,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   icon: batch.isExpired
                       ? Icons.error_outline_rounded
                       : Icons.schedule_rounded,
-                  onTap: () => openProduct(
-                    batch.productName,
-                    products,
-                  ),
+                  onTap: () => openProduct(batch.productName, products),
                 ),
 
               if (batches.isEmpty && lowStock.isEmpty)
@@ -368,9 +396,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                             : 'There are no alerts for the selected filter.',
                         style: TextStyle(
                           fontSize: 14,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurfaceVariant,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -384,10 +410,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                   subtitle: 'Low stock',
                   color: Colors.amber.shade800,
                   icon: Icons.inventory_2_outlined,
-                  onTap: () => openProduct(
-                    product.name,
-                    products,
-                  ),
+                  onTap: () => openProduct(product.name, products),
                 ),
             ],
           ),

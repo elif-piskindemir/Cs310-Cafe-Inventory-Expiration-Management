@@ -186,10 +186,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 id: product.id ?? product.name,
                 name: product.name,
                 note: notes.join(' • '),
+                quantity: stock.availableQuantity(product.name),
+                minimumStock: product.minimumStock,
+                unit: product.unit,
               ),
             );
           }
         }
+
+        final totalProducts = products.length;
+        final attentionCount = watchlistProducts.length;
+        final healthyCount = totalProducts - attentionCount;
+
+        final healthRatio = totalProducts == 0
+            ? 0.0
+            : healthyCount / totalProducts;
+
+        final healthPercentage = (healthRatio * 100).round();
 
         return Scaffold(
           appBar: AppBar(title: const Text('Dashboard')),
@@ -215,10 +228,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF4E342E),
-                      Color(0xFF8D6E63),
-                    ],
+                    colors: [Color(0xFF4E342E), Color(0xFF8D6E63)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -323,6 +333,127 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
               const SizedBox(height: 24),
 
+              Card(
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: BorderSide(color: Colors.green.withAlpha(40)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Inventory Health',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 105,
+                            height: 105,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 105,
+                                  height: 105,
+                                  child: CircularProgressIndicator(
+                                    value: healthRatio,
+                                    strokeWidth: 10,
+                                    backgroundColor: Colors.green.withAlpha(25),
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.green.shade700,
+                                    ),
+                                    strokeCap: StrokeCap.round,
+                                  ),
+                                ),
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      totalProducts == 0
+                                          ? '—'
+                                          : '$healthPercentage%',
+                                      style: TextStyle(
+                                        fontSize: 25,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.green.shade700,
+                                      ),
+                                    ),
+                                    const Text(
+                                      'Healthy',
+                                      style: TextStyle(fontSize: 11),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 20),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle_outline,
+                                      color: Colors.green.shade700,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        '$healthyCount healthy products',
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.warning_amber_rounded,
+                                      color: Colors.orange.shade700,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        '$attentionCount need attention',
+                                        style: const TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  totalProducts == 0
+                                      ? 'No products available yet.'
+                                      : 'Keep your inventory under control.',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 24),
               // LOCAL IMAGE
               const Text(
                 'Our Cafe',

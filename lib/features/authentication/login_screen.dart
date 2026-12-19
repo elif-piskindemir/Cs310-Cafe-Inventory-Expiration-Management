@@ -1,9 +1,12 @@
 
 import 'package:flutter/material.dart';
-import 'signup_screen.dart';
-import '../../navigation/app_routes.dart';
 import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
+import '../../navigation/app_routes.dart';
+
+import 'signup_screen.dart';
+import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -14,12 +17,12 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+
   bool _isSubmitting = false;
-
   bool _obscurePassword = true;
-
 
   Future<void> _login() async {
     if (_isSubmitting || !_formKey.currentState!.validate()) {
@@ -30,9 +33,9 @@ class _LoginScreenState extends State<LoginScreen> {
       _isSubmitting = true;
     });
 
-    final authProvider = context.read<AuthProvider>();
+    final auth = context.read<AuthProvider>();
 
-    final success = await authProvider.signIn(
+    final success = await auth.signIn(
       email: _emailController.text.trim(),
       password: _passwordController.text,
     );
@@ -44,16 +47,17 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     if (success) {
+      // AuthGate decides whether verification is needed.
       Navigator.pushNamedAndRemoveUntil(
         context,
-        AppRoutes.createJoinCafe,
+        AppRoutes.root,
             (route) => false,
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            authProvider.errorMessage ??
+            auth.errorMessage ??
                 'Login failed. Please try again.',
           ),
         ),
@@ -61,6 +65,25 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _openForgotPassword() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ForgotPasswordScreen(
+          initialEmail: _emailController.text.trim(),
+        ),
+      ),
+    );
+  }
+
+  void _openSignUp() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const SignUpScreen(),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -96,10 +119,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Staff-only inventory access, synchronized across the team.',
+                      'Staff-only inventory access, '
+                          'synchronized across the team.',
                     ),
                     const SizedBox(height: 32),
 
+                    // EMAIL
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
@@ -108,19 +133,24 @@ class _LoginScreenState extends State<LoginScreen> {
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
+                        final email = value?.trim() ?? '';
+
+                        if (email.isEmpty) {
                           return 'Email is required';
                         }
+
                         if (!RegExp(
                           r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                        ).hasMatch(value.trim())) {
+                        ).hasMatch(email)) {
                           return 'Enter a valid email';
                         }
+
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
 
+                    // PASSWORD
                     TextFormField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,
@@ -135,7 +165,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           onPressed: () {
                             setState(() {
-                              _obscurePassword = !_obscurePassword;
+                              _obscurePassword =
+                              !_obscurePassword;
                             });
                           },
                         ),
@@ -149,28 +180,40 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 24),
 
+                    // LOGIN
+                    FilledButton(
+                      onPressed: _isSubmitting ? null : _login,
+                      child: _isSubmitting
+                          ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                          : const Text('Log In'),
+                    ),
 
-                  FilledButton(
-                    onPressed: _isSubmitting ? null : _login,
-                    child: _isSubmitting
-                        ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                        : const Text('Log In'),
-                  ),
+                    const SizedBox(height: 8),
+
+                    // FORGOT PASSWORD
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _isSubmitting
+                            ? null
+                            : _openForgotPassword,
+                        child: const Text('Forgot password?'),
+                      ),
+                    ),
+
                     const SizedBox(height: 16),
 
+                    // SIGNUP
                     TextButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const SignUpScreen(),
-                          ),
-                        );
-                      },
+                      onPressed: _isSubmitting
+                          ? null
+                          : _openSignUp,
                       child: const Text(
                         'New to CafeStock? Create account',
                       ),

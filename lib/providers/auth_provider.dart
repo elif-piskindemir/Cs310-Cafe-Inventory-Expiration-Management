@@ -35,10 +35,12 @@ class AuthProvider extends ChangeNotifier {
 
   User? get user => _user;
   bool get isAuthenticated => _user != null;
+  bool get isEmailVerified => _user?.emailVerified ?? false;
   bool get isLoading => _isLoading;
   bool get isInitialized => _isInitialized;
   String? get errorMessage => _errorMessage;
 
+  // LOGIN
   Future<bool> signIn({
     required String email,
     required String password,
@@ -64,6 +66,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  // SIGNUP + SEND VERIFICATION EMAIL
   Future<bool> signUp({
     required String email,
     required String password,
@@ -77,18 +80,92 @@ class AuthProvider extends ChangeNotifier {
       );
 
       _user = result.user;
+
+      // Account creation and email delivery are separate operations.
+      // An email failure must not be reported as registration failure.
+      try {
+        await _authService.sendVerificationEmail();
+      } catch (_) {
+        _errorMessage =
+        'Account created, but the verification email '
+            'could not be sent. Please select Resend Email.';
+      }
+
       return true;
     } on FirebaseAuthException catch (e) {
       _errorMessage = _friendlyError(e.code);
       return false;
     } catch (_) {
-      _errorMessage = 'Something went wrong. Please try again.';
+      _errorMessage = 'Registration failed. Please try again.';
       return false;
     } finally {
       _setLoading(false);
     }
   }
 
+  // RESEND VERIFICATION EMAIL
+  Future<bool> resendVerificationEmail() async {
+    _setLoading(true);
+
+    try {
+      await _authService.sendVerificationEmail();
+      return true;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = _friendlyError(e.code);
+      return false;
+    } catch (_) {
+      _errorMessage = 'Could not send verification email.';
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  // RELOAD VERIFICATION STATUS
+  Future<bool> checkEmailVerification() async {
+    _setLoading(true);
+
+    try {
+      final verified =
+      await _authService.refreshEmailVerification();
+
+      _user = _authService.currentUser;
+      return verified;
+    } on FirebaseAuthException catch (e) {
+      _errorMessage = _friendlyError(e.code);
+      return false;
+    } catch (_) {
+      _errorMessage = 'Could not check email verification status.';
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  // FORGOT PASSWORD
+  Future<bool> requestPasswordReset(String email) async {
+    _setLoading(true);
+
+    try {
+      await _authService.sendPasswordReset(email);
+      return true;
+    } on FirebaseAuthException catch (e) {
+      // Avoid revealing whether an email has an account.
+      if (e.code == 'user-not-found') {
+        return true;
+      }
+
+      _errorMessage = _friendlyError(e.code);
+      return false;
+    } catch (_) {
+      _errorMessage = 'Could not request a password reset.';
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  // LOGOUT
   Future<bool> signOut() async {
     _setLoading(true);
 
@@ -132,6 +209,8 @@ class AuthProvider extends ChangeNotifier {
         return 'Please check your internet connection.';
       case 'operation-not-allowed':
         return 'Email/password authentication is not enabled.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
       default:
         return 'Authentication failed. Please try again.';
     }

@@ -1,16 +1,23 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/cafe.dart';
+import '../../providers/cafe_provider.dart';
 import 'staff_management_screen.dart';
 
 class CafeSettingsScreen extends StatelessWidget {
   const CafeSettingsScreen({super.key});
 
-  static const String invitationCode = 'CAFE-8294';
+  static String invitationCodeFor(Cafe cafe) {
+    final id = cafe.id.toUpperCase();
+    return 'CAFE-${id.length > 6 ? id.substring(0, 6) : id}';
+  }
 
-  Future<void> _copyCode(BuildContext context) async {
+  Future<void> _copyCode(BuildContext context, String invitationCode) async {
     await Clipboard.setData(
-      const ClipboardData(text: invitationCode),
+      ClipboardData(text: invitationCode),
     );
 
     if (!context.mounted) return;
@@ -43,6 +50,33 @@ class CafeSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cafeProvider = context.watch<CafeProvider>();
+    final cafe = cafeProvider.activeCafe;
+
+    if (cafeProvider.isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Cafe Settings')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (cafe == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Cafe Settings')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              cafeProvider.errorMessage ?? 'No cafe selected. Create or join a cafe first.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final invitationCode = invitationCodeFor(cafe);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Cafe Settings'),
@@ -59,10 +93,10 @@ class CafeSettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            const Card(
+            Card(
               child: ListTile(
-                leading: Icon(Icons.store),
-                title: Text('Neighborhood Cafe'),
+                leading: const Icon(Icons.store),
+                title: Text(cafe.name),
               ),
             ),
 
@@ -83,7 +117,7 @@ class CafeSettingsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SelectableText(
+                    SelectableText(
                       invitationCode,
                       style: TextStyle(
                         fontSize: 24,
@@ -99,7 +133,7 @@ class CafeSettingsScreen extends StatelessWidget {
                     Row(
                       children: [
                         TextButton.icon(
-                          onPressed: () => _copyCode(context),
+                          onPressed: () => _copyCode(context, invitationCode),
                           icon: const Icon(Icons.copy),
                           label: const Text('Copy Code'),
                         ),

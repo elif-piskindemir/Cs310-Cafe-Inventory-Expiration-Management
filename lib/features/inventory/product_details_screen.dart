@@ -31,14 +31,16 @@ class _ProductDetailsScreenState
 
   bool isDeleting = false;
 
+  late ProductInfo product = widget.product;
+
   double get totalQuantity =>
       context.watch<StockProvider>()
-          .availableQuantity(widget.product.name);
+          .availableQuantity(product.name);
 
   List<Batch> get orderedBatches {
     final batches =
     context.watch<StockProvider>()
-        .batchesFor(widget.product.name);
+        .batchesFor(product.name);
 
     batches.sort(
           (a, b) => a.daysLeft.compareTo(b.daysLeft),
@@ -52,8 +54,8 @@ class _ProductDetailsScreenState
       context,
       MaterialPageRoute(
         builder: (context) => AddBatchScreen(
-          productName: widget.product.name,
-          unit: widget.product.unit,
+          productName: product.name,
+          unit: product.unit,
         ),
       ),
     );
@@ -67,8 +69,8 @@ class _ProductDetailsScreenState
       context,
       MaterialPageRoute(
         builder: (context) => ConsumeStockScreen(
-          productName: widget.product.name,
-          unit: widget.product.unit,
+          productName: product.name,
+          unit: product.unit,
         ),
       ),
     );
@@ -82,8 +84,8 @@ class _ProductDetailsScreenState
       context,
       MaterialPageRoute(
         builder: (context) => WasteAdjustScreen(
-          productName: widget.product.name,
-          unit: widget.product.unit,
+          productName: product.name,
+          unit: product.unit,
         ),
       ),
     );
@@ -98,24 +100,26 @@ class _ProductDetailsScreenState
       MaterialPageRoute(
         builder: (context) =>
             TransactionHistoryScreen(
-              productName: widget.product.name,
+              productName: product.name,
             ),
       ),
     );
   }
 
   Future<void> editProduct() async {
-    final result = await Navigator.push<bool>(
+    final updated = await Navigator.push<ProductInfo>(
       context,
       MaterialPageRoute(
         builder: (context) => AddEditProductScreen(
-          product: widget.product,
+          product: product,
         ),
       ),
     );
 
-    if (result == true && mounted) {
-      setState(() {});
+    if (updated != null && mounted) {
+      setState(() {
+        product = updated;
+      });
     }
   }
 
@@ -128,7 +132,7 @@ class _ProductDetailsScreenState
           title: const Text('Delete Product'),
           content: Text(
             'Are you sure you want to delete '
-                '"${widget.product.name}"?',
+                '"${product.name}"?',
           ),
           actions: [
             TextButton(
@@ -172,7 +176,7 @@ class _ProductDetailsScreenState
     try {
       await _productService.deleteProduct(
         cafeId,
-        widget.product,
+        product,
       );
 
       if (!mounted) return;
@@ -354,14 +358,14 @@ class _ProductDetailsScreenState
               children: [
                 Expanded(
                   child: Text(
-                    widget.product.name,
+                    product.name,
                     style: Theme.of(context)
                         .textTheme.titleLarge,
                   ),
                 ),
                 Text(
                   '${formatQuantity(totalQuantity)} '
-                      '${widget.product.unit}',
+                      '${product.unit}',
                   style: Theme.of(context)
                       .textTheme.titleMedium,
                 ),
@@ -370,20 +374,20 @@ class _ProductDetailsScreenState
 
             const SizedBox(height: 12),
 
-            Text('Category: ${widget.product.category}'),
+            Text('Category: ${product.category}'),
 
             const SizedBox(height: 5),
 
             Text(
-              'Storage: ${widget.product.storageLocation}',
+              'Storage: ${product.storageLocation}',
             ),
 
             const SizedBox(height: 5),
 
             Text(
               'Minimum stock: '
-                  '${formatQuantity(widget.product.minimumStock)} '
-                  '${widget.product.unit}',
+                  '${formatQuantity(product.minimumStock)} '
+                  '${product.unit}',
             ),
 
             const SizedBox(height: 16),
@@ -396,7 +400,7 @@ class _ProductDetailsScreenState
               ),
             ),
 
-            if (totalQuantity < widget.product.minimumStock) ...[
+            if (totalQuantity < product.minimumStock) ...[
               const SizedBox(height: 8),
               Text(
                 'Low stock',

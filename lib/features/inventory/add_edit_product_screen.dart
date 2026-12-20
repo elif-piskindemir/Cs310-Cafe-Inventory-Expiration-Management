@@ -162,7 +162,7 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
 
       if (!mounted) return;
 
-      Navigator.pop(context, true);
+      Navigator.pop(context, product);
     } catch (e) {
       if (!mounted) return;
 
